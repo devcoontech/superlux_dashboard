@@ -5,6 +5,7 @@ import { useAction } from '../../lib/hooks';
 import { TextField } from '../../components/forms';
 import { ErrorBox } from '../../components/feedback';
 import { Panel } from '../../components/ui';
+import ImageUpload from '../../components/ImageUpload';
 import { useSettingsForm, type S } from './settingsShared';
 
 const KEYS = ['branding.wordmarkMain', 'branding.wordmarkAccent', 'branding.tagline'];
@@ -50,6 +51,30 @@ export function BrandingSettings({ s, onSaved }: { s: S; onSaved: () => void }) 
         <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
       <ErrorBox error={f.error} /><ErrorBox error={up.error} />
+    </Panel>
+  );
+}
+
+const CATEGORIES = [
+  { key: 'categories.saloon.imageUrl', label: 'Executive Saloons' },
+  { key: 'categories.limo.imageUrl', label: 'Ultra-Luxury' },
+  { key: 'categories.suv.imageUrl', label: 'Luxury SUVs' },
+  { key: 'categories.van.imageUrl', label: 'People Carriers' },
+];
+
+/** Photos for the website's vehicle categories ("Choose your class"). Without one, the website's standard photo is used. */
+export function CategoryImages({ s, onSaved }: { s: S; onSaved: () => void }) {
+  const f = useSettingsForm(s, onSaved);
+  const keys = CATEGORIES.map((c) => c.key);
+  return (
+    <Panel title="Vehicle category photos" hint="Shown in the “Choose your class” section of the website. Leave one empty to use the standard photo.">
+      <div className="form-grid">
+        {CATEGORIES.map((c) => <ImageUpload key={c.key} kind="categories" label={c.label} value={String(f.v[c.key] ?? '')} onChange={(url) => f.set(c.key, url)} />)}
+      </div>
+      <div className="row" style={{ marginTop: 14 }}>
+        <button className="btn gold" disabled={f.busy || !keys.some((k) => f.changed.includes(k))} onClick={() => f.save(keys)}>{f.busy ? 'Saving…' : 'Save category photos'}</button>
+      </div>
+      <ErrorBox error={f.error} />
     </Panel>
   );
 }

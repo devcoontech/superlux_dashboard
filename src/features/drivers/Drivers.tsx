@@ -8,11 +8,12 @@ import { DeleteDialog, RowActions } from '../../components/RowActions';
 import { Badge, Drawer, Empty, Panel, Switch, Tabs } from '../../components/ui';
 import { fmtDate, fmtDateTime } from '../../lib/format';
 import { go } from '../../lib/nav';
+import ImageUpload from '../../components/ImageUpload';
 import { type Side, type LicenceImage, LicenceView, LicencePhotos } from './LicencePhotos';
 
 type Driver = {
   id: string; internal_ref: string | null; full_name: string; phone: string; email: string | null; address: string | null; license_number?: string | null; license_type?: string | null; license_expiry: string | null;
-  employment: string; working_hours: { start: string; end: string } | null; notes: string | null; active: boolean; upcomingAssignments: number; licenceImages: number;
+  employment: string; working_hours: { start: string; end: string } | null; notes: string | null; active: boolean; upcomingAssignments: number; licenceImages: number; photo_url: string | null;
 };
 
 export default function Drivers() {
@@ -39,7 +40,7 @@ export default function Drivers() {
               const expiring = d.license_expiry && new Date(d.license_expiry) < new Date(Date.now() + 60 * 86400000);
               return (
                 <tr key={d.id} className="click" onClick={() => setViewing(d)}>
-                  <td><div className="cell-title">{d.full_name}</div></td>
+                  <td><div className="row" style={{ flexWrap: 'nowrap' }}><Avatar d={d} size={36} /><div className="cell-title">{d.full_name}</div></div></td>
                   <td>{d.phone}<div className="cell-sub">{d.email}</div></td>
                   <td><Badge status={d.employment} /></td>
                   <td>{d.working_hours ? `${d.working_hours.start}–${d.working_hours.end}` : 'Any time'}</td>
@@ -65,6 +66,7 @@ function DriverView({ d, onClose, onEdit }: { d: Driver; onClose: () => void; on
   const { data, error, loading } = useApi<{ items: { id: string; bookingId: string; ref: string; status: string; startAt: string; endAt: string; active: boolean; endedReason: string | null }[] }>(`/drivers/${d.id}/assignments`);
   return (
     <Drawer title={d.full_name} onClose={onClose} footer={<button className="btn gold" onClick={onEdit}>Edit chauffeur</button>}>
+      {d.photo_url ? <img src={d.photo_url} alt={d.full_name} style={{ width: 120, height: 120, objectFit: 'cover', borderRadius: '50%', border: '1px solid var(--line-strong)' }} /> : null}
       <dl className="kv">
         <dt>Phone</dt><dd>{d.phone}</dd><dt>Email</dt><dd>{d.email ?? '—'}</dd><dt>Address</dt><dd>{d.address ?? '—'}</dd><dt>Employment</dt><dd>{d.employment}</dd>
         {'license_number' in d ? <><dt>Licence no.</dt><dd>{d.license_number ?? '—'}</dd><dt>Licence type</dt><dd>{d.license_type ?? '—'}</dd></> : null}
@@ -92,6 +94,7 @@ function DriverForm({ d, onClose, onSaved }: { d: Driver | null; onClose: () => 
   const [phone, setPhone] = useState(d?.phone ?? '');
   const [email, setEmail] = useState(d?.email ?? '');
   const [address, setAddress] = useState(d?.address ?? '');
+  const [photo, setPhoto] = useState(d?.photo_url ?? '');
   const [licence, setLicence] = useState(d?.license_number ?? '');
   const [licenceType, setLicenceType] = useState(d?.license_type ?? '');
   const [tried, setTried] = useState(false);
@@ -119,7 +122,7 @@ function DriverForm({ d, onClose, onSaved }: { d: Driver | null; onClose: () => 
     if (Object.keys(errors).length) return;
     const body: Record<string, unknown> = {
       fullName: fullName.trim(), phone: phone.trim(), email: email.trim() || null, address: address.trim() || null, employment,
-      workingHours: hours ? { start, end } : null, notes: notes.trim() || null, active,
+      workingHours: hours ? { start, end } : null, notes: notes.trim() || null, active, photoUrl: photo || null,
     };
     if (canSeeLicence) { body.licenseNumber = licence.trim() || null; body.licenseType = licenceType.trim() || null; body.licenseExpiry = expiry || null; }
     const ok = await run(async () => {
@@ -152,6 +155,7 @@ function DriverForm({ d, onClose, onSaved }: { d: Driver | null; onClose: () => 
           <TextField label="Email" type="email" value={email} onChange={setEmail} error={e('email')} />
         </div>
         <TextField label="Address" value={address} onChange={setAddress} multiline />
+        <ImageUpload kind="drivers" label="Profile photo" value={photo} onChange={setPhoto} />
       </section>
       {canSeeLicence ? (
         <section className="dr-section">
@@ -176,4 +180,12 @@ function DriverForm({ d, onClose, onSaved }: { d: Driver | null; onClose: () => 
       <ErrorBox error={error} />
     </Drawer>
   );
+}
+
+/** The chauffeur's photo, or their initials when there is none. */
+function Avatar({ d, size }: { d: Driver; size: number }) {
+  const style = { width: size, height: size, borderRadius: '50%', flex: 'none' } as const;
+  if (d.photo_url) return <img src={d.photo_url} alt="" style={{ ...style, objectFit: 'cover' }} />;
+  const initials = d.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+  return <span style={{ ...style, display: 'grid', placeItems: 'center', background: 'var(--gold-soft)', color: 'var(--gold)', fontWeight: 700, fontSize: size * 0.36 }}>{initials}</span>;
 }

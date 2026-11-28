@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FiPlus, FiNavigation } from 'react-icons/fi';
 import { DeleteDialog } from '../../components/RowActions';
+import ImageUpload from '../../components/ImageUpload';
 import { api, useApi } from '../../lib/api';
 import { NumberField, SelectField, TextField, ToggleField } from '../../components/forms';
 import { useAction } from '../../lib/hooks';
@@ -84,7 +85,8 @@ function AirportForm({ a, onClose, onSaved }: { a: Airport | null; onClose: () =
       <TextField label="Short description (cards)" value={v.blurb} onChange={(x) => set('blurb', x)} multiline />
       <TextField label="About the airport (page)" value={v.about} onChange={(x) => set('about', x)} multiline />
       <TextField label="Travel tip (page)" value={v.tip} onChange={(x) => set('tip', x)} multiline />
-      <TextField label="Photo address" value={v.imageUrl} onChange={(x) => set('imageUrl', x)} placeholder="https://… or /assets/images/airports/…" hint="Optional. Without one, a standard photo is used." error={fieldErrors['imageUrl']} />
+      <ImageUpload kind="airports" label="Airport photo" value={v.imageUrl} onChange={(x) => set('imageUrl', x)} />
+      {fieldErrors['imageUrl'] ? <div className="error-box">{fieldErrors['imageUrl']}</div> : null}
       <div className="form-grid">
         <ToggleField label="Shown to customers" checked={v.active} onChange={(x) => set('active', x)} />
         <NumberField label="Order" value={v.sortOrder} onChange={(x) => set('sortOrder', x ?? 0)} min={0} max={10000} />

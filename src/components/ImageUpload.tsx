@@ -5,8 +5,8 @@ import { Field } from './forms';
 import { useAction } from '../lib/hooks';
 import { ErrorBox } from './feedback';
 
-/** Uploads one image to the API and reports back the stored URL. */
-export default function ImageUpload({ kind, value, onChange, label = 'Image' }: { kind: 'events' | 'offers'; value: string; onChange: (url: string) => void; label?: string }) {
+/** Uploads one image to the API and reports back the stored URL. A site path (/assets/...) is a photo built into the website. */
+export default function ImageUpload({ kind, value, onChange, label = 'Image' }: { kind: 'events' | 'offers' | 'airports' | 'categories' | 'drivers'; value: string; onChange: (url: string) => void; label?: string }) {
   const input = useRef<HTMLInputElement>(null);
   const { run, busy, error } = useAction();
   const pick = async (file?: File) => {
@@ -22,7 +22,9 @@ export default function ImageUpload({ kind, value, onChange, label = 'Image' }: 
     <Field label={label} hint="JPEG, PNG or WebP up to 8 MB">
       {value ? (
         <div className="row">
-          <img src={value} alt="" style={{ width: 120, height: 80, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--line-strong)' }} />
+          {/^https?:/.test(value)
+            ? <img src={value} alt="" style={{ width: 120, height: 80, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--line-strong)' }} />
+            : <span className="muted small">Standard website photo ({value.split('/').pop()})</span>}
           <button type="button" className="btn sm" onClick={() => onChange('')}><FiX /> Remove</button>
         </div>
       ) : null}
