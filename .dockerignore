@@ -6,3 +6,10 @@ dist
 *.tsbuildinfo
 *.log
 Dockerfile
+
+# Not needed in the image
+*.md
+.claude
+.vscode
+.idea
+*.tsbuildinfo

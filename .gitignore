@@ -2,3 +2,27 @@ node_modules/
 dist/
 *.log
 .env
+
+# AI assistants and editor settings (development only, never deployed)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.cursor/
+.cursorrules
+.aider*
+.copilot/
+.windsurf/
+.vscode/
+.idea/
+
+# Logs, caches and OS files
+*.log
+npm-debug.log*
+*.tsbuildinfo
+coverage/
+.DS_Store
+Thumbs.db
+
+# Local environment files
+.env.*
+!.env.example
