@@ -670,3 +670,10 @@ td.actions-cell { vertical-align: middle; }
   .bk-select, .bk-sort { flex: 1 1 calc(33% - 10px) !important; width: auto !important; }
   .bk-dates { flex-basis: 100%; }
 }
+
+/* ---------- Monitoring, emails and feedback ---------- */
+.code-block { background: var(--glass); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; line-height: 1.5; overflow: auto; max-height: 360px; white-space: pre-wrap; word-break: break-word; }
+.stars { color: var(--gold); letter-spacing: 1px; white-space: nowrap; }
+.stars .off { color: var(--text-mute); opacity: 0.5; }
+.email-preview { width: 100%; min-height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.tabs.wrap { flex-wrap: wrap; }

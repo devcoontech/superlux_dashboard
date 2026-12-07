@@ -1,3 +1,4 @@
+import { ChargeEvidence } from './ChargeEvidence';
 import { Fragment, useState } from 'react';
 import type { IconType } from 'react-icons';
 import type { ReactNode } from 'react';
@@ -286,6 +287,12 @@ export default function BookingDetail({ id }: { id: string }) {
                 <div className="list">{b.addons.map((a) => (
                   <div className="list-item" key={a.id}><div style={{ flex: 1 }}>{a.name}<div className="muted small">{gbp(a.unitPricePence)}{a.pricingType === 'per_hour' ? `/h × ${a.hours}h` : ''}{a.quantity > 1 ? ` × ${a.quantity}` : ''}</div></div><div>{gbp(a.totalPence)}</div></div>
                 ))}</div>
+              </div>
+            ) : null}
+            {liveCharges.length ? (
+              <div style={{ marginTop: 16 }}>
+                <div className="strong small" style={{ marginBottom: 6 }}>Additional charges: supporting evidence</div>
+                <div className="list">{liveCharges.map((c) => <ChargeEvidence key={c.id} charge={c} />)}</div>
               </div>
             ) : null}
             <div className="bd-divider" />

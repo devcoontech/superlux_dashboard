@@ -145,3 +145,21 @@ export async function fetchBlobUrl(path: string): Promise<string> {
   }
   return URL.createObjectURL(await res.blob());
 }
+
+/** Downloads a file (CSV export) from an authenticated endpoint. */
+export async function downloadAuthed(path: string, filename: string) {
+  const t = tokenStore.get();
+  const res = await fetch(API_URL + '/api/admin' + path, { headers: t ? { authorization: 'Bearer ' + t } : {} }).catch(() => {
+    throw new ApiError(0, `Cannot reach the server at ${API_URL}. Check that the API is running.`, 'network');
+  });
+  if (!res.ok) {
+    const e = (await res.json().catch(() => null))?.error;
+    throw new ApiError(res.status, e?.message ?? `Download failed (${res.status})`, e?.code);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

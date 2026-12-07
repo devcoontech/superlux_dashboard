@@ -53,7 +53,7 @@ export default function Terms() {
 function VersionEditor({ id, onChanged, onGone }: { id: string; onChanged: () => void; onGone: () => void }) {
   const { data, error, reload } = useApi<Detail>(`/terms/${id}`);
   const [v, setV] = useState<{ version: string; title: string; body: string } | null>(null);
-  const [confirm, setConfirm] = useState<'publish' | 'delete' | null>(null);
+  const [confirm, setConfirm] = useState<'publish' | 'delete' | 'activate' | null>(null);
   const { run, busy, error: actError } = useAction();
   useEffect(() => { if (data) setV({ version: data.version, title: data.title, body: data.body }); }, [data]);
   if (!data || !v) return <Panel title="Terms"><ErrorBox error={error} retry={reload} /><Loading /></Panel>;
@@ -80,6 +80,8 @@ function VersionEditor({ id, onChanged, onGone }: { id: string; onChanged: () =>
             <button className="btn" disabled={busy || dirty} onClick={() => setConfirm('publish')} title={dirty ? 'Save the draft first' : undefined}>Publish this version</button>
             <button className="btn danger" disabled={busy} onClick={() => setConfirm('delete')}>Delete draft</button>
           </div>
+        ) : data.status === 'retired' ? (
+          <div className="row"><button className="btn" disabled={busy} onClick={() => setConfirm('activate')}>Make this the live version again</button></div>
         ) : null}
       </Panel>
       <Panel title="Preview" hint="As customers see it, with today's figures from Settings.">
@@ -88,6 +90,9 @@ function VersionEditor({ id, onChanged, onGone }: { id: string; onChanged: () =>
       {confirm === 'publish' ? <ConfirmDialog title={`Publish version ${data.version}?`} confirmLabel="Publish" onClose={() => setConfirm(null)}
         message="New bookings will need customers to accept this version. The current live version is retired and kept with the bookings that accepted it. Published terms cannot be edited."
         onConfirm={async () => { await api(`/terms/${id}/publish`, { method: 'POST', body: {} }); reload(); onChanged(); }} /> : null}
+      {confirm === 'activate' ? <ConfirmDialog title={`Make version ${data.version} live again?`} confirmLabel="Make live" onClose={() => setConfirm(null)}
+        message="Use this to withdraw (unpublish) the current version. New bookings will accept this version; the current live version is retired. Both stay in the history with their acceptances."
+        onConfirm={async () => { await api(`/terms/${id}/activate`, { method: 'POST', body: {} }); reload(); onChanged(); }} /> : null}
       {confirm === 'delete' ? <ConfirmDialog title="Delete this draft?" danger confirmLabel="Delete" onClose={() => setConfirm(null)} message="The draft is removed. Published versions are not affected."
         onConfirm={async () => { await api(`/terms/${id}`, { method: 'DELETE' }); onGone(); }} /> : null}
     </>

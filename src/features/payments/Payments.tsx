@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { FiCheckCircle, FiClock, FiRotateCcw, FiXCircle } from 'react-icons/fi';
+import { Stat } from '../../components/ui';
+import { ColumnChart, HBars } from '../../components/charts';
 import { FiCreditCard, FiDownload } from 'react-icons/fi';
 import { api, downloadCsv, openDocument, qs, useApi } from '../../lib/api';
 import { MoneyField, SelectField, TextField } from '../../components/forms';
@@ -45,6 +48,7 @@ export default function Payments() {
 
   return (
     <>
+      <PaymentDashboard from={from} to={to} />
       <Panel title="Payments" hint="All booking payments and manual receipts. Record manual payments from the booking page." action={<button className="btn sm" disabled={busy} onClick={exportCsv}><FiDownload /> Export CSV</button>}>
         <div className="filters">
           <TextField label="Search" value={q} onChange={(v) => reset(() => setQ(v))} placeholder="Booking ref, Stripe ID, customer" />
@@ -98,5 +102,32 @@ function RefundDialog({ p, onClose, onDone }: { p: P; onClose: () => void; onDon
         await api(`/payments/${p.id}/refund`, { body: { amountPence: amount, reason } });
         onDone();
       }} />
+  );
+}
+
+type Sum = {
+  from: string; to: string; succeeded: { n: number; pence: number }; pending: { n: number; pence: number }; failed: { n: number; pence: number }; canceled: { n: number; pence: number };
+  refunds: { succeeded: { n: number; pence: number }; pending: { n: number; pence: number }; failed: { n: number; pence: number } }; netPence: number;
+  byMethod: { source: string; method: string; n: number; pence: number }[]; byDay: { day: string; pence: number; failed: number }[];
+};
+const methodName = (s: string, m: string) => (s === 'paypal' ? 'PayPal' : m === 'klarna' ? 'Klarna (Stripe)' : s === 'stripe' ? 'Card (Stripe)' : `${humanize(m)} (manual)`);
+
+/** Totals for the chosen dates (default: last 30 days), across Stripe, Klarna, PayPal and manual payments. */
+function PaymentDashboard({ from, to }: { from: string; to: string }) {
+  const { data } = useApi<Sum>('/payments/summary' + qs({ from, to }));
+  if (!data) return null;
+  return (
+    <>
+      <div className="grid g-4">
+        <Stat icon={FiCheckCircle} label="Successful payments" value={gbp(data.succeeded.pence)} delta={`${data.succeeded.n} payments · net ${gbp(data.netPence)} after refunds`} feature />
+        <Stat icon={FiClock} label="Pending" value={String(data.pending.n)} delta={gbp(data.pending.pence)} />
+        <Stat icon={FiXCircle} label="Failed / cancelled" value={String(data.failed.n + data.canceled.n)} delta={gbp(data.failed.pence + data.canceled.pence)} trend={data.failed.n ? 'down' : undefined} />
+        <Stat icon={FiRotateCcw} label="Refunds" value={gbp(data.refunds.succeeded.pence)} delta={`${data.refunds.succeeded.n} completed · ${data.refunds.pending.n} pending · ${data.refunds.failed.n} failed`} />
+      </div>
+      <div className="grid g-main">
+        <Panel title="Payments by date" hint={`${data.from} to ${data.to}`}>{data.byDay.length ? <ColumnChart data={data.byDay.map((d) => ({ label: d.day.slice(5), value: d.pence, tip: `${d.day}: ${gbp(d.pence)}${d.failed ? `, ${d.failed} failed` : ''}` }))} format={(n) => gbp(n)} /> : <Empty icon={FiCreditCard} title="No payments in this period" />}</Panel>
+        <Panel title="By payment method">{data.byMethod.length ? <HBars data={data.byMethod.map((m) => ({ label: `${methodName(m.source, m.method)} (${m.n})`, value: m.pence }))} format={(n) => gbp(n)} /> : <Empty icon={FiCreditCard} title="No payments" />}</Panel>
+      </div>
+    </>
   );
 }

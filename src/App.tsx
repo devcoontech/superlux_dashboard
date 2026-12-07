@@ -1,4 +1,4 @@
-import { FiBarChart2, FiCalendar, FiClipboard, FiCreditCard, FiGrid, FiInbox, FiPackage, FiPercent, FiSettings, FiStar, FiTruck, FiUser, FiUsers, FiNavigation, FiFileText, FiMessageSquare } from 'react-icons/fi';
+import { FiBarChart2, FiCalendar, FiClipboard, FiCreditCard, FiGrid, FiInbox, FiPackage, FiPercent, FiSettings, FiStar, FiTruck, FiUser, FiUsers, FiNavigation, FiFileText, FiMessageSquare, FiActivity, FiMail, FiMessageCircle } from 'react-icons/fi';
 import { useEffect, useState } from 'react';
 import { useApi } from './lib/api';
 import { useAuth } from './features/auth/auth';
@@ -23,6 +23,9 @@ import Settings from './features/settings/Settings';
 import Airports from './features/airports/Airports';
 import Terms from './features/terms/Terms';
 import Chatbot from './features/chatbot/Chatbot';
+import Monitoring from './features/monitoring/Monitoring';
+import Emails from './features/emails/Emails';
+import Feedback from './features/feedback/Feedback';
 import VehicleEditor from './features/vehicles/VehicleEditor';
 import Vehicles from './features/vehicles/Vehicles';
 
@@ -42,7 +45,10 @@ const titles: Record<string, [string, string]> = {
   offers: ['Offers', 'Discounts and coupon codes'],
   customers: ['Customers', 'People who have booked or enquired'],
   reports: ['Reports', 'Figures for any period'],
-  settings: ['Settings', 'Business details, booking rules, payments and email'],
+  settings: ['Settings', 'Business details, booking rules, payments, email, Google APIs and logs'],
+  feedback: ['Feedback & reviews', 'Customer feedback, replies, published reviews and ratings'],
+  emails: ['Emails', 'Delivery log and email templates'],
+  monitoring: ['System Monitoring & Logs', 'Integration health, structured logs, webhooks and errors'],
 };
 
 export default function App() {
@@ -70,6 +76,8 @@ function Portal() {
   // Website enquiries still to answer.
   const { data: enq } = useApi<{ total: number }>(`/enquiries?open=true&limit=1&r=${page}/${id ?? ''}/${fresh}`);
   const { data: cfg } = useApi<{ settings: Record<string, unknown> }>('/settings');
+  // Feedback waiting for review.
+  const { data: fb } = useApi<{ total: number }>(['owner', 'administrator', 'booking_manager'].includes(staff!.role) ? `/feedback?status=pending&limit=1&r=${page}/${id ?? ''}/${fresh}` : null);
   const nav: NavItem[] = [
     { key: 'overview', label: 'Overview', icon: FiGrid },
     { key: 'bookings', label: 'Bookings', icon: FiClipboard, count: (pending?.total ?? 0) + (extRequests?.items.length ?? 0) },
@@ -85,7 +93,9 @@ function Portal() {
     { key: 'customers', label: 'Customers', icon: FiUsers },
     { key: 'reports', label: 'Reports', icon: FiBarChart2 },
     { key: 'terms', label: 'Terms & Conditions', icon: FiFileText },
+    ...(['owner', 'administrator', 'booking_manager'].includes(staff!.role) ? [{ key: 'feedback', label: 'Feedback', icon: FiMessageCircle, count: fb?.total ?? 0 }] : []),
     ...(['owner', 'administrator'].includes(staff!.role) ? [{ key: 'chatbot', label: 'Chat assistant', icon: FiMessageSquare }] : []),
+    ...(['owner', 'administrator'].includes(staff!.role) ? [{ key: 'emails', label: 'Emails', icon: FiMail }, { key: 'monitoring', label: 'System Monitoring & Logs', icon: FiActivity }] : []),
     { key: 'settings', label: 'Settings', icon: FiSettings },
   ];
   const [title, sub] = page === 'vehicles' && id === 'new' ? ['Add a vehicle', 'A few short steps, then publish'] : page === 'vehicles' && id ? ['Vehicle', 'Edit details, photos, services, pricing and availability'] : page === 'bookings' && id ? ['Booking', 'Journey, payments, chauffeur and history'] : titles[page] ?? titles.overview;
@@ -109,6 +119,9 @@ function Portal() {
       {page === 'customers' ? <Customers openId={id} /> : null}
       {page === 'reports' ? <Reports /> : null}
       {page === 'settings' ? <Settings /> : null}
+      {page === 'feedback' ? <Feedback openId={id} /> : null}
+      {page === 'emails' ? <Emails /> : null}
+      {page === 'monitoring' ? <Monitoring /> : null}
       {!titles[page] ? <Overview /> : null}
     </Shell>
   );

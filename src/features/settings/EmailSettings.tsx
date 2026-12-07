@@ -19,7 +19,7 @@ const EMAIL_PRESETS: Record<string, { label: string; host: string; port: number;
   ses: { label: 'Amazon SES', host: 'email-smtp.eu-west-2.amazonaws.com', port: 587, secure: false, note: 'Use your SES SMTP credentials and the region you set SES up in.' },
 };
 
-const EMAIL_KEYS = ['email.host', 'email.port', 'email.secure', 'email.user', 'email.fromName', 'email.fromAddress'];
+const EMAIL_KEYS = ['email.host', 'email.port', 'email.secure', 'email.user', 'email.fromName', 'email.fromAddress', 'email.enabled', 'email.replyTo', 'email.authEnabled', 'email.timeoutSeconds'];
 
 export function EmailSettings({ s, secrets, source, onSaved }: { s: S; secrets: Secrets; source: Payload['mail']['source']; onSaved: () => void }) {
   const f = useSettingsForm(s, onSaved);
@@ -36,7 +36,9 @@ export function EmailSettings({ s, secrets, source, onSaved }: { s: S; secrets: 
   const fromOk = !(f.v['email.fromAddress'] as string) || EMAIL_RE.test((f.v['email.fromAddress'] as string).trim());
   const port = f.v['email.port'] as number;
   const portOk = Number.isInteger(port) && port >= 1 && port <= 65535;
-  const valid = hostOk && fromOk && portOk;
+  const replyOk = !(f.v['email.replyTo'] as string) || EMAIL_RE.test((f.v['email.replyTo'] as string).trim());
+  const timeout = f.v['email.timeoutSeconds'] as number;
+  const valid = hostOk && fromOk && portOk && replyOk && Number.isInteger(timeout) && timeout >= 1 && timeout <= 120;
 
   const applyPreset = (k: string) => {
     setPreset(k);
@@ -85,14 +87,18 @@ export function EmailSettings({ s, secrets, source, onSaved }: { s: S; secrets: 
         action={<Badge status={source === 'none' ? 'inactive' : 'active'} label={badge} />}>
         {source === 'environment' ? <div className="note" style={{ marginBottom: 16 }}>Emails currently use the SMTP_URL set on the server. Saving a server here replaces it.</div> : null}
         <div className="form-grid">
+          <div className="full"><ToggleField label="Send emails" hint="Off: nothing is sent; each email is recorded as skipped in Emails › Delivery log." checked={!!f.v['email.enabled']} onChange={(v) => f.set('email.enabled', v)} onText="On" offText="Off" /></div>
           <div className="full"><SelectField label="Quick fill for a provider" value={preset} onChange={applyPreset} options={Object.entries(EMAIL_PRESETS).map(([value, p]) => ({ value, label: p.label }))} hint={EMAIL_PRESETS[preset].note} /></div>
           <TextField label="SMTP server" value={host} onChange={(v) => f.set('email.host', v)} placeholder="smtp.example.com" error={hostOk ? undefined : 'Enter a host name like smtp.example.com'} />
           <NumberField label="Port" value={port} onChange={(v) => f.set('email.port', v ?? 0)} min={1} max={65535} hint="587 for STARTTLS, 465 for TLS" error={portOk ? undefined : 'Between 1 and 65535'} />
           <div className="full"><ToggleField label="Secure connection (TLS from the start)" hint="On for port 465. Off for port 587, which upgrades the connection automatically." checked={f.v['email.secure'] as boolean} onChange={(v) => f.set('email.secure', v)} onText="On" offText="Off" /></div>
+          <div className="full"><ToggleField label="Authentication" hint="Sign in with the username and password (almost every provider needs this)" checked={!!f.v['email.authEnabled']} onChange={(v) => f.set('email.authEnabled', v)} onText="On" offText="Off" /></div>
           <TextField label="Username" value={f.v['email.user'] as string} onChange={(v) => f.set('email.user', v)} />
           <TextField label="Password" type="password" value={password} onChange={setPassword} placeholder={pw.configured ? `Saved (ends ${pw.hint}). Type to replace.` : ''} hint="Stored encrypted and never shown again" />
           <TextField label="From name" value={f.v['email.fromName'] as string} onChange={(v) => f.set('email.fromName', v)} placeholder="Superluxe Chauffeurs" />
           <TextField label="From address" value={f.v['email.fromAddress'] as string} onChange={(v) => f.set('email.fromAddress', v)} placeholder="bookings@yourdomain.com" error={fromOk ? undefined : 'Enter a valid email address'} hint="Must be allowed by your provider (a verified sender or domain)" />
+          <TextField label="Reply-to address" value={f.v['email.replyTo'] as string} onChange={(v) => f.set('email.replyTo', v)} placeholder="Blank = the support email" error={replyOk ? undefined : 'Enter a valid email address'} />
+          <NumberField label="Connection timeout (seconds)" value={timeout} onChange={(v) => f.set('email.timeoutSeconds', v ?? 10)} min={1} max={120} />
         </div>
         <div style={{ marginTop: 16 }}><ErrorBox error={error} /></div>
         <div className="row wrap" style={{ marginTop: 16 }}>
