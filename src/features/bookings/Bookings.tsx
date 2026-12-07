@@ -11,7 +11,7 @@ import { NewBooking } from './NewBooking';
 import { NEW_BOOKINGS_EVENT } from '../notifications/BookingAlerts';
 
 export type BookingRow = {
-  id: string; ref: string; status: string; paymentStatus: string; startAt: string; endAt: string; hours: number; totalPence: number; paidPence: number; refundedPence: number;
+  id: string; ref: string; status: string; paymentStatus: string; paymentMethod?: string | null; startAt: string; endAt: string; hours: number; totalPence: number; paidPence: number; refundedPence: number;
   customer: { id: string; name: string; email: string }; vehicle: { id: string; name: string }; eventType: { id: string; title: string } | null; driver: { id: string; name: string } | null;
   order: { id: string; ref: string; totalPence: number; balancePence: number; vehicles: number; items: number }; extensions: number; extensionRequested: boolean;
   pickupAddress: string | null; dropoffAddress: string | null; leg: 'outbound' | 'return' | null; journeyType: string | null; passengers: number | null;
@@ -145,7 +145,7 @@ export default function Bookings({ initial }: { initial?: { status?: string } })
                   ))}</td>
                   <td>{sameTime ? <>{fmtDateTime(first.startAt)}<div className="cell-sub">{first.hours}h</div></> : <>{fmtDateTime(group.reduce((m, b) => (b.startAt < m ? b.startAt : m), first.startAt))}<div className="cell-sub">Times vary</div></>}</td>
                   <td>{sameStatus ? <Badge status={first.status} /> : <span className="cell-sub">Varies by vehicle</span>}</td>
-                  <td><Badge status={first.paymentStatus} /></td>
+                  <td><Badge status={first.paymentStatus} />{first.paymentMethod === 'cash' ? <div className="cell-sub">Cash on the day</div> : null}</td>
                   <td className="num">{gbp(first.order.totalPence)}</td>
                   <td className="num">{balance > 0 ? gbp(balance) : '—'}</td>
                 </tr>

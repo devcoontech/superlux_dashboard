@@ -10,7 +10,7 @@ import { useSettingsForm, type Payload, type S } from './settingsShared';
 
 /** Settings this page edits; only the changed ones are sent. */
 const KEYS = [
-  'payment.mode', 'payment.depositPercentBp', 'payment.cardEnabled', 'payment.klarnaEnabled', 'payment.paypalEnabled', 'payment.allowUnpaidConfirmation',
+  'payment.mode', 'payment.depositPercentBp', 'payment.cardEnabled', 'payment.klarnaEnabled', 'payment.paypalEnabled', 'payment.cashEnabled', 'payment.allowUnpaidConfirmation',
   'booking.checkoutHoldMinutes', 'stripe.publishableKey', 'paypal.environment', 'paypal.clientId', 'paypal.webhookId',
 ];
 
@@ -52,7 +52,9 @@ export function Payments({ s, secrets, onSaved }: { s: S; secrets: Payload['secr
     { on: f.v['payment.cardEnabled'] && stripeOn, label: f.v['payment.mode'] === 'deposit' ? `Card deposit (${dep}%) or card in full` : 'Card, in full' },
     { on: f.v['payment.klarnaEnabled'] && stripeOn, label: 'Klarna (financing, full amount)' },
     { on: f.v['payment.paypalEnabled'] && paypalOn, label: 'PayPal incl. Pay in 3 (financing, full amount)' },
+    { on: !!f.v['payment.cashEnabled'], label: 'Cash on the day' },
   ];
+  const onlineLive = options.slice(0, 3).some((o) => o.on);
   const live = options.filter((o) => o.on);
 
   const saveBar = (
@@ -74,10 +76,12 @@ export function Payments({ s, secrets, onSaved }: { s: S; secrets: Payload['secr
           <ToggleField label="Card (Stripe)" checked={!!f.v['payment.cardEnabled']} onChange={(v) => f.set('payment.cardEnabled', v)} hint={stripeOn ? 'Includes Apple Pay and Google Pay on supported devices' : 'Connect Stripe below first'} onText="Offered" offText="Off" />
           <ToggleField label="Klarna (via Stripe)" checked={!!f.v['payment.klarnaEnabled']} onChange={(v) => f.set('payment.klarnaEnabled', v)} hint="Also switch Klarna on in your Stripe dashboard (Settings > Payment methods)" onText="Offered" offText="Off" />
           <ToggleField label="PayPal" checked={!!f.v['payment.paypalEnabled']} onChange={(v) => f.set('payment.paypalEnabled', v)} hint={paypalOn ? 'Pay in 3 / Pay Later is offered by PayPal to eligible customers' : 'Add your PayPal keys below first'} onText="Offered" offText="Off" />
+          <ToggleField label="Cash on the day" checked={!!f.v['payment.cashEnabled']} onChange={(v) => f.set('payment.cashEnabled', v)} hint="No online payment: an instantly bookable vehicle is confirmed straight away and the cash is collected on the day. Record it on the booking (Record payment > Cash)." onText="Offered" offText="Off" />
           <NumberField label="Hold the car while paying (minutes)" value={f.v['booking.checkoutHoldMinutes'] as number} onChange={(v) => f.set('booking.checkoutHoldMinutes', v ?? 30)} min={10} max={1440} hint="An unpaid website booking is released after this" />
           <div className="full"><ToggleField label="Allow staff to confirm unpaid bookings" checked={!!f.v['payment.allowUnpaidConfirmation']} onChange={(v) => f.set('payment.allowUnpaidConfirmation', v)} hint="Off (recommended): a booking is only confirmed once the deposit or payment is received. Record cash and bank transfers on the booking." onText="Allowed" offText="Not allowed" /></div>
         </div>
         {!live.length ? <div className="note" style={{ marginTop: 12 }}>No payment option is live yet, so website bookings arrive as requests and customers are asked to pay by link once you approve them.</div>
+          : !onlineLive ? <div className="note" style={{ marginTop: 12 }}>Cash only: website bookings are saved without online payment. Connect Stripe below and switch card payments on to take payments online; switch cash off here if you no longer want to offer it.</div>
           : <div className="muted small" style={{ marginTop: 12 }}>Customers will see: {live.map((o) => o.label).join(' · ')}</div>}
         {saveBar}
       </Panel>
