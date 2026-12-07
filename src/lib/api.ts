@@ -123,6 +123,9 @@ export async function openDocument(path: string) {
   const frame = document.createElement('iframe');
   frame.id = 'print-frame';
   frame.setAttribute('aria-hidden', 'true');
+  // No scripts run inside the document (defence in depth: it is server-rendered and escaped); same-origin only so
+  // this page can call print() on it.
+  frame.setAttribute('sandbox', 'allow-same-origin allow-modals');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   await new Promise<void>((resolve) => {
     frame.onload = () => resolve(); // fires once images such as the logo have loaded
