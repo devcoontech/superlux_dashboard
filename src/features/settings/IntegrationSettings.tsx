@@ -10,7 +10,7 @@ import { useSettingsForm, type S, type Secrets } from './settingsShared';
 
 /* ---------- Google APIs ---------- */
 
-const GOOGLE_KEYS = ['maps.provider', 'maps.countryCodes', 'maps.defaultCountry', 'maps.autocompleteEnabled', 'maps.placesEnabled', 'maps.routesEnabled', 'maps.geocodingEnabled'];
+const GOOGLE_KEYS = ['maps.provider', 'maps.countryCodes', 'maps.defaultCountry', 'maps.autocompleteEnabled', 'maps.placesEnabled', 'maps.routesEnabled', 'maps.geocodingEnabled', 'maps.servicePostcodes', 'maps.serviceAreaDropoff'];
 
 type GoogleStatus = {
   provider: string; keyConfigured: boolean; usage: { service: string; ok: number; failed: number; okToday: number | null; failedToday: number | null; avgMs: number | null }[];
@@ -68,6 +68,19 @@ export function GoogleSettings({ s, secrets, onSaved }: { s: S; secrets: Secrets
         {dirty ? <div className="muted small" style={{ marginTop: 8 }}>Save your changes before testing.</div> : null}
         {test ? <div className={test.ok ? 'note' : 'error-box'} style={{ marginTop: 14 }}>{test.ok ? <FiCheckCircle /> : null} {test.text}</div> : null}
       </Panel>
+      <Panel title="Service area" hint="The UK postcodes customers can book from on the website and app. Leave it empty to accept any address. Staff bookings and the airports on your airport list are always accepted.">
+        <div className="form-grid">
+          <div className="full"><TextField label="Postcodes we cover" multiline value={f.v['maps.servicePostcodes'] as string} onChange={(v) => f.set('maps.servicePostcodes', v)}
+            placeholder="E, EC, N, NW, SE, SW, W, WC, RM11, RM12, IG"
+            hint="Separate with commas. Use an area (SW = all SW postcodes), a district (RM11), a sector (RM11 2) or a full postcode." /></div>
+          <ToggleField label="Check the drop-off too" hint="Off: only the pick-up (or delivery address) must be in these postcodes, so trips out of the area are still allowed"
+            checked={!!f.v['maps.serviceAreaDropoff']} onChange={(v) => f.set('maps.serviceAreaDropoff', v)} onText="On" offText="Off" />
+        </div>
+        <div className="row wrap" style={{ marginTop: 16 }}>
+          <button className="btn gold" disabled={busy || !dirty} onClick={save}>Save</button>
+        </div>
+      </Panel>
+      <AddressSearchTest areas={f.v['maps.servicePostcodes'] as string} />
       <Panel title="Status and usage" hint="Calls counted by the server over the last 30 days (cached answers are not counted). Google's own console shows billing.">
         <dl className="kv">
           <dt>Last successful test</dt><dd>{st?.lastSuccess ? fmtDateTime(st.lastSuccess) : '—'}</dd>
@@ -84,6 +97,59 @@ export function GoogleSettings({ s, secrets, onSaved }: { s: S; secrets: Secrets
         ) : null}
       </Panel>
     </>
+  );
+}
+
+/* ---------- Address search test ---------- */
+
+type TestSuggestion = { label: string; placeId?: string; lat?: number; lng?: number; secondary?: string; postcode?: string | null; hidden?: boolean };
+type AreaResult = { label: string; postcode: string | null; ok: boolean; airport?: boolean; message?: string };
+
+/** Type an address as a customer would: shows the suggestions, then the chosen place's postcode and whether we cover it. */
+function AddressSearchTest({ areas }: { areas: string }) {
+  const [q, setQ] = useState('');
+  const [items, setItems] = useState<TestSuggestion[] | null>(null);
+  const [result, setResult] = useState<AreaResult | null>(null);
+  const [session, setSession] = useState(() => crypto.randomUUID());
+  const { run, busy, error } = useAction();
+  const search = () => run(async () => {
+    setResult(null);
+    const r = await api<{ items: TestSuggestion[] }>('/settings/maps/suggest', { method: 'POST', body: { q, session, areas } });
+    setItems(r.items);
+  });
+  const check = (body: Record<string, unknown>) => run(async () => {
+    setResult(await api<AreaResult>('/settings/maps/area-check', { method: 'POST', body: { ...body, areas } }));
+    setSession(crypto.randomUUID()); // Google bills the typing and the chosen place as one session
+  });
+  return (
+    <Panel title="Try address search" hint="Uses the saved key and map settings, and the postcodes typed above (saved or not). Each search is a real, billed Google call.">
+      <div className="row wrap" style={{ alignItems: 'flex-end' }}>
+        <div style={{ flex: 1, minWidth: 240 }}><TextField label="Address, place or postcode" value={q} onChange={setQ} placeholder="e.g. The Savoy, London or RM11 1AA" /></div>
+        <button className="btn" disabled={busy || q.trim().length < 3} onClick={search}>Show suggestions</button>
+        <button className="btn" disabled={busy || q.trim().length < 3} onClick={() => check({ text: q })}>Check this address</button>
+      </div>
+      <ErrorBox error={error} />
+      {items ? (items.length ? (
+        <div className="table-wrap" style={{ marginTop: 14 }}><table>
+          <thead><tr><th>Suggestion</th><th>Postcode</th><th>Customers see it</th><th /></tr></thead>
+          <tbody>{items.map((x, i) => (
+            <tr key={i}>
+              <td>{x.label}{x.secondary ? <div className="cell-sub">{x.secondary}</div> : null}</td>
+              <td>{x.postcode ?? <span className="muted">Found when chosen</span>}</td>
+              <td>{x.hidden ? <Badge status="failed" label="Hidden: not covered" /> : <Badge status="succeeded" label="Shown" />}</td>
+              <td className="num"><button className="btn sm" disabled={busy} onClick={() => check(x.placeId ? { placeId: x.placeId, session } : { text: x.label, point: { lat: x.lat, lng: x.lng } })}>Choose</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      ) : <div className="muted small" style={{ marginTop: 10 }}>No suggestions for that.</div>) : null}
+      {result ? (
+        <div className={result.ok ? 'note' : 'error-box'} style={{ marginTop: 14 }}>
+          {result.ok ? <FiCheckCircle /> : null}
+          <div><div><strong>{result.label}</strong>{result.postcode ? <> · postcode {result.postcode}</> : null}</div>
+          <div style={{ marginTop: 4 }}>{result.airport ? 'Accepted: it is one of your airports.' : result.ok ? (result.postcode ? 'Covered: customers can book from here.' : 'Accepted: no service area is set, so every address is allowed.') : result.message}</div></div>
+        </div>
+      ) : null}
+    </Panel>
   );
 }
 
